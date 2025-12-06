@@ -1,126 +1,172 @@
 import { MaterialIcons } from '@expo/vector-icons';
 import { Link, Stack, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react'; // ⬅️ Importamos React y useMemo
 import {
     Alert,
     FlatList,
     StyleSheet,
     Text,
+    TextInput,
     TouchableOpacity,
     View,
 } from 'react-native';
 
+import { COLORS } from '@/constants/colors'; // ⬅️ Importamos COLORS
 import { guardarClientes, obtenerClientes } from '../../utils/storage';
 
-// 🎨 Definición de colores clave
-const COLORS = {
-    BACKGROUND_DARK: '#1e1e1e', 
-    TEXT_LIGHT: '#ffffff',     
-    ACCENT_GOLD: '#b8860b',    
-    ARCHIVED_CARD_BG: '#282828',
-    ARCHIVED_ACCENT: '#6c757d', 
-    DELETE_BUTTON: '#dc3545', // Rojo para la acción peligrosa
-};
+// ----------------------------------------------------
+// ✅ OPTIMIZACIÓN: Memoizar el componente de la fila
+// ----------------------------------------------------
+const ArchivadosItem = React.memo(({ item, onRestore, onDelete }) => (
+    <View style={styles.listItemContainer}>
+        <Link 
+            href={{ pathname: '/detalle-cliente', params: { id: item.id } }}
+            asChild
+        >
+            <TouchableOpacity style={styles.listItemContent}>
+                <Text style={styles.itemName}>{item.nombre}</Text>
+                <Text style={styles.listText}>Expediente: {item.expediente}</Text>
+                <Text style={styles.listText}>Tipo: {item.tipo}</Text>
+            </TouchableOpacity>
+        </Link>
+
+        {/* Botón de Restaurar */}
+        <TouchableOpacity 
+            style={styles.restoreButton}
+            onPress={() => onRestore(item.id)}
+        >
+            <MaterialIcons name="unarchive" size={24} color={COLORS.TEXT_LIGHT} />
+        </TouchableOpacity>
+
+        {/* Botón de Eliminar */}
+        <TouchableOpacity 
+            style={styles.deleteButton}
+            onPress={() => onDelete(item.id)}
+        >
+            <MaterialIcons name="delete" size={24} color={COLORS.TEXT_LIGHT} />
+        </TouchableOpacity>
+    </View>
+));
+
 
 export default function ClientesArchivados() {
     const [clientes, setClientes] = useState([]);
+    const [searchTerm, setSearchTerm] = useState(''); 
+    const [allArchivedClients, setAllArchivedClients] = useState([]); 
 
-    const fetchData = async () => {
+    // Función para obtener y establecer los clientes archivados
+    const fetchData = useCallback(async () => {
         const data = await obtenerClientes();
         const archivados = data.filter(c => c.isArchived); 
-        setClientes(archivados);
-    };
+        setAllArchivedClients(archivados);
+        setClientes(archivados); 
+    }, []);
 
     useFocusEffect(
         useCallback(() => {
             fetchData();
             return () => {};
-        }, [])
+        }, [fetchData])
     );
 
-    // ... [Lógica de handleDeleteCliente y confirmDelete sin cambios] ...
-    const handleDeleteCliente = (clienteId, clienteNombre) => {
+    // ----------------------------------------------------
+    // ✅ OPTIMIZACIÓN: Memoizar las funciones de manipulación
+    // ----------------------------------------------------
+    const handleRestore = useCallback(async (id) => {
+        const currentClientes = await obtenerClientes();
+        const updatedClientes = currentClientes.map(c => 
+            c.id === id ? { ...c, isArchived: false } : c
+        );
+        await guardarClientes(updatedClientes);
+        fetchData(); 
+    }, [fetchData]);
+
+    const handleDelete = useCallback((id) => {
         Alert.alert(
             "Confirmar Eliminación",
-            `¿Está ABSOLUTAMENTE seguro de que desea eliminar a "${clienteNombre}"? Esta acción no se puede deshacer.`,
+            "¿Estás seguro de que deseas eliminar permanentemente este cliente?",
             [
                 { text: "Cancelar", style: "cancel" },
-                {
-                    text: "ELIMINAR PERMANENTEMENTE",
-                    style: "destructive",
-                    onPress: () => confirmDelete(clienteId, clienteNombre),
-                },
+                { 
+                    text: "Eliminar", 
+                    style: "destructive", 
+                    onPress: async () => {
+                        const currentClientes = await obtenerClientes();
+                        const updatedClientes = currentClientes.filter(c => c.id !== id);
+                        await guardarClientes(updatedClientes);
+                        fetchData();
+                    }
+                }
             ]
         );
-    };
+    }, [fetchData]);
 
-    const confirmDelete = async (clienteId, clienteNombre) => {
-        try {
-            const clientesActuales = await obtenerClientes();
-            const nuevaLista = clientesActuales.filter(c => c.id !== clienteId);
-            
-            await guardarClientes(nuevaLista);
-            await fetchData(); 
 
-            Alert.alert("Éxito", `El cliente "${clienteNombre}" ha sido eliminado permanentemente.`);
-        } catch (error) {
-            Alert.alert("Error", "No se pudo eliminar el cliente.");
+    // Lógica de Filtrado (usa useMemo - ya optimizado)
+    const filteredClientes = useMemo(() => {
+        if (!searchTerm.trim()) {
+            return allArchivedClients;
         }
-    };
-    
+
+        const lowerCaseSearch = searchTerm.toLowerCase().trim();
+
+        return allArchivedClients.filter(cliente => (
+            cliente.nombre.toLowerCase().includes(lowerCaseSearch) ||
+            cliente.expediente.toLowerCase().includes(lowerCaseSearch)
+        ));
+    }, [searchTerm, allArchivedClients]);
+
+
+    // ----------------------------------------------------
+    // ✅ OPTIMIZACIÓN: Memoizar la función renderItem
+    // ----------------------------------------------------
+    const renderClienteItem = useCallback(({ item }) => (
+        <ArchivadosItem 
+            item={item} 
+            onRestore={handleRestore} 
+            onDelete={handleDelete}
+        />
+    ), [handleRestore, handleDelete]); 
+
     return (
         <View style={styles.container}>
-            <Stack.Screen
-                options={{
-                    title: 'Clientes Archivados', 
+            <Stack.Screen 
+                options={{ 
+                    title: 'Clientes Archivados',
+                    // Hereda headerRight de (tabs)/_layout.js
                 }}
             />
-            
+
+            <TextInput
+                style={styles.searchInput}
+                placeholder="Buscar por Nombre o Expediente..."
+                placeholderTextColor="#999"
+                value={searchTerm}
+                onChangeText={setSearchTerm}
+            />
+
             <Text style={styles.headerTitle}>
-                Clientes Archivados ({clientes.length})
+                Clientes Archivados ({filteredClientes.length})
             </Text>
 
             <FlatList
-                data={clientes}
-                keyExtractor={(item) => item.id.toString()} 
-                renderItem={({ item }) => (
-                    // 1. Contenedor principal de la fila: listItemContainer
-                    <View style={styles.listItemContainer}>
-                        
-                        {/* 2. Contenido del cliente (Área de toque grande) */}
-                        <Link 
-                            href={{ pathname: '/detalle-cliente', params: { id: item.id } }}
-                            asChild
-                        >
-                            <TouchableOpacity style={styles.listItemContent}>
-                                <View style={styles.contentDetails}>
-                                    <Text style={styles.itemName}>{item.nombre}</Text>
-                                    <Text style={styles.expedienteText}>Expediente: {item.expediente}</Text>
-                                    <Text style={styles.archivedTag}>ARCHIVADO</Text>
-                                </View>
-                            </TouchableOpacity>
-                        </Link>
-
-                        {/* 3. Botón de Borrado Definitivo (Columna independiente a la derecha) */}
-                        <TouchableOpacity
-                            style={styles.deleteButton}
-                            onPress={() => handleDeleteCliente(item.id, item.nombre)}
-                        >
-                            <MaterialIcons name="delete-forever" size={20} color={COLORS.TEXT_LIGHT} />
-                            <Text style={styles.deleteButtonText}>Eliminar</Text>
-                        </TouchableOpacity>
-                    </View>
-                )}
-                ListEmptyComponent={<Text style={styles.emptyText}>No hay clientes archivados.</Text>}
+                data={filteredClientes}
+                keyExtractor={(item) => item.id.toString()}
+                renderItem={renderClienteItem}
+                initialNumToRender={10} 
+                maxToRenderPerBatch={5}
+                windowSize={21}
+                ListEmptyComponent={() => <Text style={styles.emptyText}>No se encontraron clientes archivados.</Text>}
             />
         </View>
     );
 }
 
+// --- Estilos ---
 const styles = StyleSheet.create({
     container: {
-        flex: 1, 
-        padding: 20,
+        flex: 1,
+        padding: 20, 
         backgroundColor: COLORS.BACKGROUND_DARK, 
     },
     headerTitle: {
@@ -129,69 +175,67 @@ const styles = StyleSheet.create({
         marginBottom: 15,
         color: COLORS.ACCENT_GOLD, 
     },
-    
+    searchInput: {
+        height: 50,
+        backgroundColor: COLORS.INPUT_BG,
+        color: COLORS.INPUT_TEXT,
+        paddingHorizontal: 15,
+        borderRadius: 8,
+        fontSize: 16,
+        borderWidth: 1,
+        borderColor: COLORS.INPUT_BORDER,
+        marginBottom: 15, 
+    },
     // --- ESTILOS DE LA FILA (CONTAINER) ---
     listItemContainer: {
-        flexDirection: 'row', // Permite que los hijos (Link y Button) se coloquen lado a lado
+        flexDirection: 'row', 
         marginBottom: 10,
         borderRadius: 8,
         overflow: 'hidden', 
-        alignItems: 'stretch', // Asegura que ambos hijos tengan la misma altura
-        backgroundColor: COLORS.ARCHIVED_CARD_BG, // Aplicamos el color de fondo aquí
+        alignItems: 'stretch', 
+        backgroundColor: COLORS.ARCHIVED_CARD_BG, 
         borderLeftWidth: 4, 
         borderLeftColor: COLORS.ARCHIVED_ACCENT, 
     },
 
     // --- ESTILOS DEL CONTENIDO DEL CLIENTE (LINK) ---
     listItemContent: {
-        flex: 1, // 👈 Ocupa todo el espacio horizontal restante
+        flex: 1, 
         padding: 10, 
-        paddingRight: 15, // Espacio extra para que el texto no se pegue al botón
+        paddingRight: 15, 
         justifyContent: 'center',
-    },
-    
-    // --- ESTILOS DEL BOTÓN DE ELIMINAR (COLUMNA DERECHA) ---
-    deleteButton: {
-        backgroundColor: COLORS.DELETE_BUTTON,
-        paddingHorizontal: 8, // Ajuste horizontal
-        paddingVertical: 5,   // Ajuste vertical
-        justifyContent: 'center', // Centra el contenido verticalmente
-        alignItems: 'center',
-        width: 70, // Ancho fijo para la columna del botón
-    },
-    deleteButtonText: {
-        color: COLORS.TEXT_LIGHT,
-        fontWeight: 'bold',
-        fontSize: 10, 
-        marginTop: 3, 
-    },
-    
-    // Estilos de texto
-    contentDetails: {
-        // Contenedor para aplicar el borde lateral visualmente
-        // Si ya está aplicado al listItemContainer, este es solo un contenedor lógico
     },
     itemName: {
         fontWeight: 'bold',
         fontSize: 18,
+        marginBottom: 5,
+        color: COLORS.ARCHIVED_ACCENT, 
+    },
+    listText: {
         color: COLORS.TEXT_LIGHT, 
-    },
-    expedienteText: {
         fontSize: 14,
-        color: '#ccc', 
-        marginTop: 3,
-    },
-    archivedTag: {
-        color: COLORS.ARCHIVED_ACCENT,
-        fontWeight: 'bold',
-        fontSize: 12,
-        marginTop: 5,
     },
     emptyText: {
         textAlign: 'center',
         marginTop: 40,
-        color: '#999',
+        color: '#999', 
         fontStyle: 'italic',
-        fontSize: 16,
-    }
+    },
+    // --- ESTILOS DE LOS BOTONES DE ACCIÓN ---
+    restoreButton: {
+        backgroundColor: COLORS.BUTTON_BG, 
+        paddingHorizontal: 8, 
+        paddingVertical: 5,  
+        justifyContent: 'center', 
+        alignItems: 'center',
+        width: 70, 
+    },
+    deleteButton: {
+        backgroundColor: COLORS.DELETE_BUTTON,
+        paddingHorizontal: 8, 
+        paddingVertical: 5,  
+        justifyContent: 'center', 
+        alignItems: 'center',
+        width: 70, 
+    },
 });

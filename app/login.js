@@ -1,10 +1,12 @@
 import { useAuth } from '@/hooks/useAuth';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import {
   Alert,
-  ImageBackground,
+  Image,
+  KeyboardAvoidingView,
+  Platform, // 💡 CAMBIO 1: Usamos Image en lugar de ImageBackground
   StyleSheet,
   Text,
   TextInput,
@@ -23,6 +25,7 @@ const COLORS = {
   BUTTON_TEXT: '#ccb886ff',
 };
 
+// ⚠️ NOTA: Asegúrate de que esta ruta sea correcta para tu proyecto
 const JusticeBackground = require('../assets/images/justice_background.png');
 
 
@@ -31,31 +34,46 @@ export default function LoginScreen() {
   const [password, setPassword] = useState('');
   const [isLoggingIn, setIsLoggingIn] = useState(false);
 
-  const handleLogin = async () => {
+  const handleLogin = useCallback(async () => {
+    
+    if (isLoggingIn || !password) {
+      if (!password) {
+        Alert.alert("Atención", "Por favor, ingrese su contraseña.");
+      }
+      return; 
+    }
+    
     setIsLoggingIn(true);
-    if (!password) {
-      setIsLoggingIn(false);
-      return;
-    }
+    try {
+      const success = await login(password);
 
-    const success = await login(password);
-    setIsLoggingIn(false);
-
-    if (success) {
-      router.replace('/(tabs)');
-    } else {
-      Alert.alert("Error de Acceso", "Contraseña incorrecta. Por favor, inténtelo de nuevo.");
-      setPassword('');
+      if (success) {
+        router.replace('/(tabs)'); 
+      } else {
+        Alert.alert("Error de Acceso", "Contraseña incorrecta. Por favor, inténtelo de nuevo.");
+        setPassword('');
+      }
+    } catch (error) {
+        console.error("Error durante el login:", error);
+        Alert.alert("Error Crítico", "No se pudo iniciar sesión debido a un problema.");
+    } finally {
+        setIsLoggingIn(false); 
     }
-  };
+  }, [login, password, isLoggingIn]);
 
   return (
-    <ImageBackground
-      source={JusticeBackground}
-      style={styles.container}
-      resizeMode="contain"
-      imageStyle={styles.backgroundImageStyle}
+    // 💡 CAMBIO 2: Contenedor principal para KeyboardAvoidingView
+    <KeyboardAvoidingView 
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      style={styles.containerWrapper} 
     >
+      {/* 🖼️ CAMBIO 3: IMAGEN DE FONDO ABSOLUTA */}
+      <Image 
+        source={JusticeBackground}
+        style={styles.absoluteBackground} 
+        resizeMode="contain"
+      />
+
       <LinearGradient
         colors={[
           'rgba(26, 25, 25, 0)',
@@ -68,7 +86,8 @@ export default function LoginScreen() {
           'rgba(19, 19, 19, 1)',
           'rgba(14, 14, 14, 1)',
         ]}
-        style={styles.fullScreenGradient}
+        // 💡 CAMBIO 4: El gradiente ahora es full screen
+        style={styles.fullScreenGradient} 
       >
         <View style={styles.overlayContent}>
 
@@ -89,12 +108,15 @@ export default function LoginScreen() {
             value={password}
             onChangeText={setPassword}
             onSubmitEditing={handleLogin}
+            keyboardType='numeric' 
+            returnKeyType="go" 
+            blurOnSubmit={false} 
           />
 
           <TouchableOpacity
             style={[ styles.ingresarButton ]}
             onPress={handleLogin}
-            disabled={!password || isLoggingIn}
+            disabled={isLoggingIn} 
           >
             <Text style={styles.ingresarButtonText}>
               {isLoggingIn ? "INICIANDO..." : "INICIAR"}
@@ -102,19 +124,35 @@ export default function LoginScreen() {
           </TouchableOpacity>
         </View>
       </LinearGradient>
-    </ImageBackground>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
+  // 💡 NUEVO ESTILO: Contenedor Wrapper para KeyboardAvoidingView
+  containerWrapper: {
+    flex: 1, 
     backgroundColor: COLORS.BACKGROUND_DARK,
   },
+  
+  // 💡 NUEVO ESTILO: Imagen de fondo absoluta
+  absoluteBackground: {
+    position: 'absolute',
+    width: '100%',
+    height: '100%',
+    // Si necesitas ajustes de posición específicos, aplícalos aquí
+    // Por ejemplo, para replicar los ajustes originales:
+    // marginRight: 35, 
+    // marginLeft: 6,
+    // top: 0, 
+    // bottom: 80, 
+    // Esto asegura que la imagen siempre ocupe el espacio completo y no se redimensione.
+  },
+
+  // ELIMINAMOS el estilo 'container' original (que ya no se usa)
 
   fullScreenGradient: {
+    // Asegura que el gradiente siempre cubra todo el espacio disponible
     position: 'absolute',
     left: 0,
     right: 0,
@@ -125,28 +163,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
 
-  backgroundImageStyle: {
-    width: '100%',
-    height: 'auto',
-    marginRight: 35,
-    marginLeft:6,
-    top: 0,
-    bottom: 80,
-  },
+  // ELIMINAMOS backgroundImageStyle ya que ahora usamos absoluteBackground
 
   overlayContent: {
     width: '85%',
     paddingHorizontal: 20,
     zIndex: 10,
     marginTop: -50,
-  },
-
-  header: {
-    fontSize: 32,
-    fontWeight: 'bold',
-    textAlign: 'center',
-    color: COLORS.ACCENT_GOLD,
-    marginBottom: 60,
   },
 
   label: {

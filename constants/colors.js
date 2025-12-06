@@ -1,0 +1,21 @@
+// constants/colors.js
+export const COLORS = {
+    BACKGROUND_DARK: '#1e1e1e', 
+    TEXT_LIGHT: '#ffffff',     
+    ACCENT_GOLD: '#b8860b',    
+    CARD_BG: '#333333',        
+    INPUT_BG: '#444444',       
+    INPUT_TEXT: '#ffffff',     
+    INPUT_BORDER: '#684a0c',   
+    BUTTON_BG: '#684a0c',      
+    BUTTON_TEXT: '#ffffff',    
+    BUTTON_DISABLED: '#444444', 
+    TAB_BAR_BG: '#333333',
+    INACTIVE_ICON: '#999999',
+    STATUS_PAID: '#28a745',
+    STATUS_PENDING: '#dc3545',
+    STATUS_ARCHIVED: '#6c757d',
+    ARCHIVED_CARD_BG: '#282828', 
+    ARCHIVED_ACCENT: '#6c757d',
+    DELETE_BUTTON: '#dc3545', 
+};

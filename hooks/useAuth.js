@@ -11,10 +11,12 @@ export const useAuth = () => {
     useEffect(() => {
         const checkAuthStatus = async () => {
             try {
-                const storedAuth = await AsyncStorage.getItem(AUTH_STORAGE_KEY);
-                if (storedAuth === 'true') {
-                    setIsAuthenticated(true);
-                }
+                // 🛑 NO LEEMOS EL ESTADO GUARDADO 🛑 
+                // Lo comentamos para que siempre inicie como 'no autenticado' por defecto (false)
+                // const storedAuth = await AsyncStorage.getItem(AUTH_STORAGE_KEY);
+                // if (storedAuth === 'true') {
+                //     setIsAuthenticated(true);
+                // }
             } catch (e) {
                 console.error("Error al leer estado de auth:", e);
             } finally {
@@ -33,7 +35,10 @@ export const useAuth = () => {
             const isPasswordValid = passwordInput === DEFAULT_PASSWORD;
 
             if (isUserValid && isPasswordValid) {
-                await AsyncStorage.setItem(AUTH_STORAGE_KEY, 'true');
+                // 🛑 ELIMINAMOS/COMENTAMOS ESTA LÍNEA 🛑
+                // No guardamos el estado de autenticación en el almacenamiento persistente.
+                // await AsyncStorage.setItem(AUTH_STORAGE_KEY, 'true');
+                
                 setIsAuthenticated(true);
                 return true;
             } else {
@@ -43,6 +48,7 @@ export const useAuth = () => {
 
         // Función de cierre de sesión
         logout: async () => {
+            // Ya que no lo guardamos, removerlo es opcional, pero lo mantenemos por si acaso.
             await AsyncStorage.removeItem(AUTH_STORAGE_KEY);
             setIsAuthenticated(false);
         },

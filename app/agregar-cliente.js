@@ -1,29 +1,20 @@
 import { Stack, useRouter } from 'expo-router';
 import { useState } from 'react';
 import {
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
+    Alert,
+    KeyboardAvoidingView,
+    Platform,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TextInput,
+    TouchableOpacity,
+    View,
 } from 'react-native';
 
+import { COLORS } from '@/constants/colors'; // ⬅️ IMPORTADO
 import { guardarClientes, obtenerClientes } from '../utils/storage';
 
-// 🎨 Definición de colores clave
-const COLORS = {
-    BACKGROUND_DARK: '#1e1e1e', 
-    TEXT_LIGHT: '#ffffff',     
-    ACCENT_GOLD: '#b8860b',    
-    INPUT_BG: '#333333',       
-    INPUT_TEXT: '#ffffff',     
-    INPUT_BORDER: '#b8860b',   
-    BUTTON_BG: '#684a0c',      
-    BUTTON_TEXT: '#ffffff',    
-};
 
 export default function AgregarCliente() {
     const router = useRouter();
@@ -33,101 +24,129 @@ export default function AgregarCliente() {
     const [juzgado, setJuzgado] = useState('');
     const [tipo, setTipo] = useState('');
     const [costo, setCosto] = useState('');
+    const [telefono, setTelefono] = useState(''); 
+    const [notas, setNotas] = useState('');
 
-    const handleGuardarCliente = async () => {
-        const costoTotal = parseFloat(costo) || 0; 
-        
-        const listaClientes = await obtenerClientes();
-        
-        const nuevoCliente = {
-            id: Date.now(),
-            nombre,
-            expediente,
-            juzgado,
-            tipo_asunto: tipo,
-            costo_total: costoTotal,
-            pagos: [],
+
+    // Validación simple del formulario
+    const isFormValid = nombre.trim() !== '' && expediente.trim() !== '' && tipo.trim() !== '' && juzgado.trim() !== '';
+
+    const handleSave = async () => {
+        if (!isFormValid) {
+            Alert.alert("Error", "Por favor, completa los campos Nombre, Expediente, Juzgado y Tipo.");
+            return;
+        }
+
+        const newCliente = {
+            id: Date.now(), // ID único basado en el timestamp
+            nombre: nombre.trim(),
+            expediente: expediente.trim(),
+            juzgado: juzgado.trim(),
+            tipo: tipo.trim(),
+            costo: parseFloat(costo) || 0,
+            telefono: telefono.trim(),
+            notas: notas.trim(),
             isArchived: false,
+            pagos: [], // Array vacío para pagos
+            totalPagado: 0,
         };
-        
-        await guardarClientes([...listaClientes, nuevoCliente]); 
-        
-        router.back();
+
+        try {
+            const clientes = await obtenerClientes();
+            const updatedClientes = [...clientes, newCliente];
+            await guardarClientes(updatedClientes);
+            
+            Alert.alert("Éxito", "Cliente agregado correctamente.");
+            router.replace('/index'); // Volver a la lista principal
+        } catch (error) {
+            Alert.alert("Error", "No se pudo guardar el cliente.");
+            console.error(error);
+        }
     };
-    
-    const isFormValid = nombre.trim().length > 0 && expediente.trim().length > 0;
 
     return (
         <KeyboardAvoidingView 
             style={styles.keyboardView}
-            behavior={Platform.OS === 'ios' ? 'padding' : 'height'} 
-            keyboardVerticalOffset={60}
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         >
+            <Stack.Screen options={{ title: 'Agregar Nuevo Cliente' }} />
             <ScrollView contentContainerStyle={styles.scrollContainer}>
-                <Stack.Screen
-                    options={{
-                        title: 'Registrar Cliente', 
-                    }}
-                />
-                
                 <View style={styles.container}>
-                    <Text style={styles.header}>Registrar Nuevo Cliente</Text> 
-                    
-                    {/* Campos de entrada con estilo oscuro/dorado */}
-                    <Text style={styles.label}>Nombre</Text>
-                    <TextInput 
-                        placeholder="Nombre completo del cliente" 
-                        placeholderTextColor={COLORS.INPUT_TEXT}
-                        value={nombre} 
-                        onChangeText={setNombre} 
-                        style={styles.input} 
-                    />
-                    
-                    <Text style={styles.label}>Expediente</Text>
-                    <TextInput 
-                        placeholder="Número de Expediente (Requerido)" 
-                        placeholderTextColor={COLORS.INPUT_TEXT}
-                        value={expediente} 
-                        onChangeText={setExpediente} 
-                        style={styles.input} 
-                    />
-                    
-                    <Text style={styles.label}>Juzgado</Text>
-                    <TextInput 
-                        placeholder="Juzgado o Tribunal" 
-                        placeholderTextColor={COLORS.INPUT_TEXT}
-                        value={juzgado} 
-                        onChangeText={setJuzgado} 
-                        style={styles.input} 
-                    />
-                    
-                    <Text style={styles.label}>Tipo de Asunto</Text>
-                    <TextInput 
-                        placeholder="Ej: Divorcio, Mercantil, Penal" 
-                        placeholderTextColor={COLORS.INPUT_TEXT}
-                        value={tipo} 
-                        onChangeText={setTipo} 
-                        style={styles.input} 
-                    />
-                    
-                    <Text style={styles.label}>Costo Total (Monto)</Text>
-                    <TextInput 
-                        placeholder="Costo Total del Asunto" 
-                        placeholderTextColor={COLORS.INPUT_TEXT}
-                        value={costo} 
-                        keyboardType="numeric" 
-                        onChangeText={setCosto} 
-                        style={styles.input} 
+                    <Text style={styles.header}>Nuevo Expediente</Text>
+
+                    <Text style={styles.label}>Nombre Completo:</Text>
+                    <TextInput
+                        style={styles.input}
+                        placeholder="Nombre del Cliente"
+                        placeholderTextColor="#777"
+                        value={nombre}
+                        onChangeText={setNombre}
                     />
 
-                    {/* Botón Guardar Cliente */}
+                    <Text style={styles.label}>No. de Expediente </Text>
+                    <TextInput
+                        style={styles.input}
+                        placeholder="Número de Expediente"
+                        placeholderTextColor="#777"
+                        value={expediente}
+                        onChangeText={setExpediente}
+                    />
+
+                    <Text style={styles.label}>Juzgado *</Text>
+                    <TextInput
+                        style={styles.input}
+                        placeholder="Juzgado o Institución"
+                        placeholderTextColor="#777"
+                        value={juzgado}
+                        onChangeText={setJuzgado}
+                    />
+
+                    <Text style={styles.label}>Tipo de Asunto *</Text>
+                    <TextInput
+                        style={styles.input}
+                        placeholder="Ej: Divorcio, Cobro, Penal"
+                        placeholderTextColor="#777"
+                        value={tipo}
+                        onChangeText={setTipo}
+                    />
+                    
+                    <Text style={styles.label}>Costo Total del Caso ($)</Text>
+                    <TextInput
+                        style={styles.input}
+                        placeholder="0.00"
+                        placeholderTextColor="#777"
+                        keyboardType="numeric"
+                        value={costo}
+                        onChangeText={setCosto}
+                    />
+
+                    <Text style={styles.label}>Teléfono</Text>
+                    <TextInput
+                        style={styles.input}
+                        placeholder="Teléfono de contacto"
+                        placeholderTextColor="#777"
+                        keyboardType="phone-pad"
+                        value={telefono}
+                        onChangeText={setTelefono}
+                    />
+                    
+                    <Text style={styles.label}>Notas Adicionales</Text>
+                    <TextInput
+                        style={[styles.input, styles.textArea]}
+                        placeholder="Añade detalles importantes"
+                        placeholderTextColor="#777"
+                        value={notas}
+                        onChangeText={setNotas}
+                        multiline
+                    />
+
                     <TouchableOpacity
                         style={[
-                            styles.guardarButton, 
-                            { opacity: isFormValid ? 1 : 0.6 }
+                            styles.guardarButton,
+                            !isFormValid && styles.guardarButtonDisabled
                         ]}
-                        onPress={handleGuardarCliente} 
-                        disabled={!isFormValid} 
+                        onPress={handleSave}
+                        disabled={!isFormValid}
                     >
                         <Text style={styles.guardarButtonText}>Guardar Cliente</Text>
                     </TouchableOpacity>
@@ -149,7 +168,7 @@ const styles = StyleSheet.create({
     container: {
         flex: 1, 
         padding: 20,
-        backgroundColor: COLORS.BACKGROUND_DARK, 
+        backgroundColor: COLORS.BACKGROUND_DARK, // Fondo explícito
     },
     header: {
         fontSize: 28, 
@@ -175,16 +194,25 @@ const styles = StyleSheet.create({
         fontSize: 18,
         height: 55, 
     },
+    textArea: {
+        minHeight: 100, 
+        textAlignVertical: 'top', 
+        paddingTop: 15,
+    },
     guardarButton: {
-        marginTop: 30, 
-        backgroundColor: COLORS.BUTTON_BG, 
+        backgroundColor: COLORS.BUTTON_BG,
         padding: 18,
-        borderRadius: 5,
+        borderRadius: 8,
         alignItems: 'center',
+        marginTop: 30,
+        marginBottom: 40, 
+    },
+    guardarButtonDisabled: {
+        backgroundColor: COLORS.BUTTON_DISABLED, 
     },
     guardarButtonText: {
         color: COLORS.BUTTON_TEXT,
-        fontSize: 20, 
+        fontSize: 18,
         fontWeight: 'bold',
-    }
+    },
 });
